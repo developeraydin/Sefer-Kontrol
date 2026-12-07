@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sefer Kontrol</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#121314);--card:light-dark(#fff,#1c1d1f);--ink:light-dark(#16181a,#ecebe7);--mute:light-dark(#62666b,#a3a6aa);--line:light-dark(#e2e0da,#2c2e31);--y:#ffcc00;--red:#d4202c;--ok:#1d7a46}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:var(--y);color:#16181a;padding:18px max(4vw,14px) 16px}
+h1{margin:0;font-size:26px;line-height:1.1}
+header p{margin:4px 0 0;font-size:14px}
+main{max-width:860px;margin:0 auto;padding:14px max(4vw,12px) 60px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+label.f{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
+input,select,button{font:inherit;font-size:16px}
+input[type=date],input[type=text],input[type=time]{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);min-height:44px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:18px;text-align:center;cursor:pointer}
+.drop input{display:none}
+.btn{min-height:44px;padding:10px 16px;border-radius:10px;border:0;background:#16181a;color:#fff;cursor:pointer;font-weight:600}
+.btn.y{background:var(--y);color:#16181a}.btn.l{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.5}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stats{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip{padding:4px 10px;border-radius:99px;font-size:13px;font-weight:600;background:var(--line);white-space:nowrap}
+.chip.r{background:var(--red);color:#fff}.chip.ok{background:var(--ok);color:#fff}
+.trip{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:8px;overflow:hidden}
+.trip.rb{border:2px solid var(--red)}
+.head{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:10px;align-items:center;padding:12px;cursor:pointer;width:100%;background:none;border:0;color:inherit;text-align:left}
+.tm{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.ln{display:inline-block;background:var(--y);color:#16181a;font-weight:700;border-radius:6px;padding:0 6px;font-size:13px;margin-right:6px}
+.rt{font-weight:600}.sub{font-size:13px;color:var(--mute)}
+.body{display:none;border-top:1px solid var(--line);padding:12px}
+.trip.open .body{display:block}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}
+td.t,th.t{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.me td{font-weight:700;background:light-dark(#fff6cc,#3a3310)}
+.warn{background:var(--red);color:#fff;border-radius:10px;padding:8px 10px;margin-bottom:10px;font-weight:600}
+.edit{display:none;margin-top:10px}.edit.on{display:grid;gap:8px}
+details summary{cursor:pointer;color:var(--mute);font-size:14px}
+pre{white-space:pre-wrap;font-size:12px;max-height:300px;overflow:auto}
+.msg{font-size:14px;color:var(--mute);margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sefer Kontrol</h1>
+  <p>IVU planı → SBB karşılaştırması · Rufbus / Bedarfsfahrt uyarısı</p>
+</header>
+<main>
+  <div class="box">
+    <div class="row">
+      <div><label class="f" for="date">Plan tarihi</label><input type="date" id="date"></div>
+      <div><label class="f">&nbsp;</label><button class="btn l" id="addBtn" style="width:100%">+ Elle sefer ekle</button></div>
+    </div>
+    <label class="drop" style="margin-top:10px">
+      <input type="file" id="pdf" accept="application/pdf">
+      <b>PDF yükle</b><br><span class="sub" id="pdfName">Günlük sefer planı (IVU) PDF'ini seç</span>
+    </label>
+    <div class="bar">
+      <button class="btn y" id="checkBtn" disabled>SBB ile karşılaştır</button>
+      <button class="btn l" id="clearBtn">Temizle</button>
+    </div>
+    <div class="msg" id="msg"></div>
+    <div class="bar"><span class="chip" id="net">SBB bağlantısı kontrol ediliyor…</span></div>
+    <p class="sub" id="netHelp" style="display:none">Bu ekran internete çıkamıyor. Claude uygulamasının içindeki önizleme dış bağlantıları engeller. Dosyayı indirip Safari ya da Chrome'da açman gerekir. En kolayı bu uygulamaya sabit bir internet adresi vermek.</p>
+  </div>
+
+  <h2 id="dateBig" style="margin:6px 2px 0;font-size:22px"></h2>
+  <p class="sub" id="dienst" style="margin:0 2px 6px"></p>
+
+  <div class="stats" id="stats"></div>
+  <div id="list"></div>
+
+  <details class="box"><summary>PDF'ten okunan ham satırlar</summary><pre id="raw"></pre></details>
+  <p class="sub">Veri: transport.opendata.ch (SBB tarifesi). Rufbus işareti; SBB verisindeki kategori ve notlardan, PDF'teki ifadelerden ya da senin elle işaretlemenden gelir. Elle işaretlemeler bu cihazda hatırlanır.</p>
+</main>
+
+<script>
+/* pdf.js'i iki kaynaktan dener; worker ana sayfada çalışır (dosyadan açınca da sorun çıkmaz) */
+window.pdfReady = new Promise(res => {
+  const srcs = ['https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/', 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/'];
+  const load = u => new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  (async () => {
+    for (const b of srcs){
+      try { await load(b + 'pdf.min.js'); await load(b + 'pdf.worker.min.js'); return res(true); } catch(e) {}
+    }
+    res(false);
+  })();
+});
+</script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const hhmm = iso => iso ? iso.slice(11,16) : '';
+const RUF_TXT = /rufbus|bedarf|anmeld|voranmeld|auf verlangen|on demand|sur demande|su richiesta|publicar/i;
+const RUF_CAT = ['RUB','ALT','AST','TX','TAXI','BAT'];
+const SKIP = /pause|dienstbeginn|dienstende|leerfahrt|vorbereit|abschluss|total|summe|arbeitszeit|unterbruch|ablösung/i;
+
+let trips = [];
+let manual = {};
+try { manual = JSON.parse(localStorage.getItem('sk_manual') || '{}'); } catch(e) {}
+const saveManual = () => { try { localStorage.setItem('sk_manual', JSON.stringify(manual)); } catch(e) {} };
+const key = t => (t.line||'')+'|'+(t.from||'').toLowerCase()+'|'+t.time;
+
+$('date').value = today();
+
+/* ---------- PDF okuma ---------- */
+const GUN = ['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+function showDate(){
+  const v = $('date').value; if (!v){ $('dateBig').textContent = ''; return; }
+  const [y,m,d] = v.split('-').map(Number);
+  $('dateBig').textContent = GUN[new Date(y,m-1,d).getDay()] + ', ' + pad(d) + '.' + pad(m) + '.' + y;
+}
+$('date').addEventListener('change', () => { showDate(); render(); });
+showDate();
+
+/* SBB erişim testi */
+(async () => {
+  try {
+    const r = await fetch('https://transport.opendata.ch/v1/locations?query=Ilanz');
+    if (!r.ok) throw 0;
+    $('net').textContent = 'SBB bağlantısı hazır'; $('net').className = 'chip ok';
+  } catch(e){
+    $('net').textContent = 'SBB\'ye bağlanılamıyor'; $('net').className = 'chip r';
+    $('netHelp').style.display = 'block';
+  }
+})();
+
+async function pdfLines(file){
+  const pdf = await pdfjsLib.getDocument({data: await file.arrayBuffer()}).promise;
+  const out = [];
+  for (let p = 1; p <= pdf.numPages; p++){
+    const tc = await (await pdf.getPage(p)).getTextContent();
+    const rows = {};
+    for (const it of tc.items){
+      if (!it.str.trim()) continue;
+      const y = Math.round(it.transform[5] / 3) * 3;
+      (rows[y] ||= []).push({x: it.transform[4], w: it.width || 0, s: it.str});
+    }
+    Object.keys(rows).map(Number).sort((a,b) => b-a).forEach(y => {
+      const r = rows[y].sort((a,b) => a.x-b.x);
+      let s = '', end = null;
+      for (const c of r){ if (end !== null) s += (c.x - end > 12 ? '  |  ' : ' '); s += c.s; end = c.x + c.w; }
+      out.push(s.replace(/\s+/g,' ').trim());
+    });
+  }
+  return out;
+}
+
+const TIME_RE = /\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/g;
+function parseLine(raw){
+  const times = [...raw.matchAll(TIME_RE)];
+  if (!times.length) return null;
+  const segs = [];
+  let last = 0;
+  times.forEach(m => { segs.push(raw.slice(last, m.index)); last = m.index + m[0].length; });
+  segs.push(raw.slice(last));
+  const places = segs.map(s => s.replace(/\|/g,' ').replace(/\b\d+([.,]\d+)?\b/g,' ').replace(/\s+/g,' ').trim())
+                     .filter(s => /[A-Za-zÄÖÜäöüÉéèà]{3,}/.test(s) && !SKIP.test(s));
+  const noTimes = raw.replace(TIME_RE,' ');
+  const ln = noTimes.match(/\b(\d{2,3})(?:\.\d{1,3})?\b/);
+  const t = times[0];
+  return {
+    time: pad(t[1]) + ':' + t[2],
+    line: ln ? ln[1] : '',
+    from: places[0] || '',
+    to: places.length > 1 ? places[places.length-1] : '',
+    raw, include: places.length > 0 && !SKIP.test(raw),
+    pdfRuf: RUF_TXT.test(raw)
+  };
+}
+
+/* IVU.pad Dienst PDF: her "Linienfahrt" bloğu bir sefer. Saatler sol sütunda: blok başında kalkış, blok sonunda varış */
+function parseIVU(lines){
+  const T = /^(\d{2}:\d{2})\b/;
+  const cells = l => l.split('|').map(x => x.trim()).filter(Boolean);
+  const out = [];
+  lines.forEach((l, i) => {
+    if (!/Linienfahrt/.test(l)) return;
+    let st = '', en = '', from = '', to = '', kv = {};
+    for (let k = i; k >= 0 && k > i - 4; k--){ const m = lines[k].match(T); if (m){ st = m[1]; break; } }
+    for (let k = i + 1; k < lines.length; k++){
+      const r = lines[k];
+      if (/Linienfahrt|fahrt$|Umlaufbezug|Endaustritt/.test(r) && k > i + 1 && !/Ext\./.test(r)) break;
+      if (!from && r.includes('→')){ [from, to] = r.split('→').map(x => x.trim()); continue; }
+      const lab = cells(r);
+      if (lab.length && lab.every(x => /^[A-Za-zäöüÄÖÜ. ]+$/.test(x)) && k + 1 < lines.length){
+        let val = cells(lines[k+1]);
+        if (val.length > lab.length && T.test(val[0])){ if (!en) en = val[0].match(T)[1]; val = val.slice(1); }
+        lab.forEach((x, j) => { if (val[j] !== undefined) kv[x] = val[j]; });
+        k++; continue;
+      }
+      const m = r.match(T); if (m && !en){ en = m[1]; break; }
+    }
+    out.push({ time: st, end: en, from, to, fahrt: kv['Fahrt'] || '', line: kv['Linie'] || '',
+      raw: lines.slice(i, i + 8).join(' / '), pdfRuf: RUF_TXT.test(lines.slice(i, i + 10).join(' ')), include: true });
+  });
+  const ix = lines.findIndex(l => /Beginn/.test(l));
+  const dn = lines.find(l => /^\d{5,}$/.test(l));
+  const be = ix >= 0 ? (lines[ix+1] || '').match(/(\d{2}:\d{2}).*?(\d{2}:\d{2})/) : null;
+  return { trips: out.filter(t => t.time && t.from), info: (dn ? 'Dienst ' + dn : '') + (be ? ' · ' + be[1] + '–' + be[2] : '') };
+}
+
+$('pdf').addEventListener('change', async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('pdfName').textContent = f.name;
+  msg('PDF okuyucu hazırlanıyor…');
+  const ok = await window.pdfReady;
+  if (!ok || !window.pdfjsLib){ msg('Hata 1: PDF okuyucu internetten indirilemedi. Dosyayı Safari/Chrome\'da aç (aşağıdaki nota bak).'); return; }
+  msg('PDF okunuyor…');
+  let lines;
+  try { lines = await pdfLines(f); }
+  catch(err){ msg('Hata 2: PDF açılamadı – ' + err.message); return; }
+  try {
+    $('raw').textContent = lines.join('\n');
+    if (!lines.length){ msg('Hata 3: PDF\'te okunabilir yazı yok (taranmış resim olabilir).'); return; }
+    const all = lines.join(' ');
+    const dm = all.match(/\b(\d{1,2})\.(\d{1,2})\.(20\d{2}|\d{2})\b/);
+    if (dm){ const y = dm[3].length === 2 ? '20' + dm[3] : dm[3]; $('date').value = y+'-'+pad(dm[2])+'-'+pad(dm[1]); showDate(); }
+    const ivu = /Linienfahrt/.test(all) ? parseIVU(lines) : null;
+    $('dienst').textContent = ivu ? ivu.info : '';
+    trips = (ivu && ivu.trips.length ? ivu.trips : lines.map(parseLine).filter(t => t && t.include))
+      .map((t,i) => ({...t, id:i, status:'wait'}));
+    msg(trips.length ? trips.length + ' sefer bulundu. Kontrol et, gerekirse düzelt, sonra “SBB ile karşılaştır”a bas.'
+                     : 'Hata 4: PDF okundu (' + lines.length + ' satır) ama sefer satırı tanınamadı. “Ham satırlar”ı aç ve bana ekran görüntüsünü gönder.');
+    render();
+  } catch(err){ msg('Hata 5: ' + err.message); }
+});
+
+/* ---------- SBB sorgusu ---------- */
+async function lookup(t){
+  t.status = 'load'; render();
+  try {
+    const d = $('date').value || today();
+    const [h,m] = t.time.split(':').map(Number);
+    const start = new Date(2000,0,1,h,m-2);
+    const url = 'https://transport.opendata.ch/v1/stationboard?station=' + encodeURIComponent(t.from)
+      + '&datetime=' + encodeURIComponent(d + ' ' + pad(start.getHours()) + ':' + pad(start.getMinutes())) + '&limit=25';
+    const r = await fetch(url);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const js = await r.json();
+    const board = js.stationboard || [];
+    const mins = s => { const [a,b] = s.split(':').map(Number); return a*60+b; };
+    const want = mins(t.time);
+    const word = s => String(s||'').toLowerCase().split(/[ ,/]/)[0];
+    const goesTo = j => t.to && [j.to, ...(j.passList||[]).map(p => p.station && p.station.name)].some(n => word(n) === word(t.to));
+    const near = board.filter(j => j.stop && j.stop.departure && Math.abs(mins(hhmm(j.stop.departure)) - want) <= 2)
+                      .sort((a,b) => (goesTo(b) - goesTo(a)) || Math.abs(mins(hhmm(a.stop.departure)) - want) - Math.abs(mins(hhmm(b.stop.departure)) - want));
+    const hit = near.find(goesTo) || (t.to ? null : near[0]);
+    t.station = js.station ? js.station.name : '';
+    if (!hit){ t.status = 'none'; t.journey = null; return; }
+    t.journey = hit;
+    const txt = JSON.stringify(hit);
+    t.sbbRuf = RUF_CAT.includes(String(hit.category||'').toUpperCase()) || RUF_TXT.test(txt);
+    t.status = 'ok';
+  } catch(err){ t.status = 'err'; t.err = err.message; }
+}
+
+$('checkBtn').addEventListener('click', async () => {
+  $('checkBtn').disabled = true;
+  const q = trips.filter(t => t.from);
+  let i = 0;
+  const worker = async () => { while (i < q.length){ const t = q[i++]; await lookup(t); render(); msg('SBB sorgulanıyor… ' + i + '/' + q.length); } };
+  await Promise.all([worker(), worker(), worker()]);
+  msg('Karşılaştırma bitti.');
+  $('checkBtn').disabled = false; render();
+});
+
+/* ---------- Görünüm ---------- */
+const isRuf = t => manual[key(t)] === true || (manual[key(t)] !== false && (t.pdfRuf || t.sbbRuf));
+const msg = s => { $('msg').textContent = s; };
+const badge = t => {
+  if (isRuf(t)) return '<span class="chip r">RUFBUS</span>';
+  return {wait:'<span class="chip">bekliyor</span>', load:'<span class="chip">…</span>', ok:'<span class="chip ok">normal</span>',
+          none:'<span class="chip">SBB\'de yok</span>', err:'<span class="chip">hata</span>'}[t.status] || '';
+};
+
+function stopsTable(t){
+  const j = t.journey; if (!j) return '';
+  const rows = (j.passList || []).map((p,i) => {
+    const me = p.station && t.station && p.station.name === t.station;
+    return '<tr' + (me ? ' class="me"' : '') + '><td>' + esc(p.station && p.station.name) + '</td><td class="t">' + esc(hhmm(p.arrival)) +
+      '</td><td class="t">' + esc(hhmm(p.departure)) + '</td><td class="t">' + esc(p.platform || '') + '</td></tr>';
+  }).join('');
+  return '<p class="sub">' + esc(j.category) + ' ' + esc(j.number) + ' → ' + esc(j.to) + (j.operator ? ' · ' + esc(j.operator) : '') + '</p>' +
+    '<table><thead><tr><th>Durak</th><th class="t">Varış</th><th class="t">Kalkış</th><th class="t">Peron</th></tr></thead><tbody>' + rows + '</tbody></table>';
+}
+
+function why(t){
+  const r = [];
+  if (manual[key(t)] === true) r.push('elle işaretlendi');
+  if (t.pdfRuf) r.push('PDF\'te Rufbus/Bedarf ifadesi var');
+  if (t.sbbRuf) r.push('SBB verisi talebe bağlı sefer gösteriyor');
+  return r.join(' · ');
+}
+
+function render(){
+  const ruf = trips.filter(isRuf).length;
+  const none = trips.filter(t => t.status === 'none' || t.status === 'err').length;
+  $('stats').innerHTML = trips.length ? '<span class="chip">' + trips.length + ' sefer</span>' +
+    '<span class="chip r">' + ruf + ' Rufbus / Bedarfsfahrt</span>' + (none ? '<span class="chip">' + none + ' bulunamadı</span>' : '') : '';
+  $('checkBtn').disabled = !trips.length;
+  const open = new Set([...document.querySelectorAll('.trip.open')].map(e => e.dataset.id));
+  $('list').innerHTML = trips.map(t => {
+    const r = isRuf(t);
+    return '<div class="trip' + (r ? ' rb' : '') + (open.has(String(t.id)) ? ' open' : '') + '" data-id="' + t.id + '">' +
+      '<button class="head" data-act="toggle"><span class="tm">' + esc(t.time) + (t.end ? '<br><span class="sub">' + esc(t.end) + '</span>' : '') + '</span><span>' +
+      '<span class="rt">' + (t.line ? '<span class="ln">' + esc(t.line) + '</span>' : '') + esc(t.from || '—') + (t.to ? ' → ' + esc(t.to) : '') + '</span>' +
+      (t.journey ? '<br><span class="sub">SBB: ' + esc(t.journey.category) + ' ' + esc(t.journey.number) + ' → ' + esc(t.journey.to) + '</span>' : '') +
+      (t.status === 'err' ? '<br><span class="sub">Hata: ' + esc(t.err) + '</span>' : '') +
+      '</span>' + badge(t) + '</button>' +
+      '<div class="body"><p class="sub">Tarih: <b>' + esc($('dateBig').textContent) + '</b> · ' + esc(t.time) + (t.end ? '–' + esc(t.end) : '') + (t.fahrt ? ' · Fahrt ' + esc(t.fahrt) : '') + (t.line ? ' · IVU Linie ' + esc(t.line) : '') + '</p>' + (r ? '<div class="warn">Bedarfsfahrt / Rufbus: ' + esc(why(t)) + '</div>' : '') +
+      (t.status === 'none' ? '<p class="sub">SBB\'de bu durakta ' + esc(t.time) + ' kalkışı bulunamadı' + (t.station ? ' (' + esc(t.station) + ')' : '') + '. Durak adını düzeltip tekrar dene.</p>' : '') +
+      stopsTable(t) +
+      '<div class="bar"><button class="btn l" data-act="ruf">' + (r ? 'Rufbus işaretini kaldır' : 'Rufbus olarak işaretle') + '</button>' +
+      '<button class="btn l" data-act="edit">Düzenle</button><button class="btn l" data-act="again">Tekrar sorgula</button>' +
+      '<button class="btn l" data-act="del">Sil</button></div>' +
+      '<div class="edit"><div class="row"><div><label class="f">Saat</label><input type="time" data-f="time" value="' + esc(t.time) + '"></div>' +
+      '<div><label class="f">Hat</label><input type="text" data-f="line" value="' + esc(t.line) + '"></div></div>' +
+      '<div><label class="f">Kalkış durağı</label><input type="text" data-f="from" value="' + esc(t.from) + '"></div>' +
+      '<div><label class="f">Varış (isteğe bağlı)</label><input type="text" data-f="to" value="' + esc(t.to) + '"></div>' +
+      '<button class="btn" data-act="save">Kaydet ve sorgula</button></div>' +
+      (t.raw ? '<p class="sub">PDF satırı: ' + esc(t.raw) + '</p>' : '') + '</div></div>';
+  }).join('') || '<p class="sub">Henüz sefer yok. PDF yükle ya da elle sefer ekle.</p>';
+}
+
+$('list').addEventListener('click', async e => {
+  const b = e.target.closest('[data-act]'); if (!b) return;
+  const card = b.closest('.trip'); const t = trips.find(x => String(x.id) === card.dataset.id);
+  const act = b.dataset.act;
+  if (act === 'toggle') card.classList.toggle('open');
+  if (act === 'edit') card.querySelector('.edit').classList.toggle('on');
+  if (act === 'ruf'){ manual[key(t)] = !isRuf(t); saveManual(); render(); }
+  if (act === 'del'){ trips = trips.filter(x => x !== t); render(); }
+  if (act === 'again'){ await lookup(t); render(); }
+  if (act === 'save'){
+    card.querySelectorAll('[data-f]').forEach(i => t[i.dataset.f] = i.value.trim());
+    await lookup(t); render();
+  }
+});
+
+$('addBtn').addEventListener('click', () => {
+  const id = Date.now();
+  trips.push({id, time:'06:00', line:'', from:'', to:'', status:'wait'});
+  render();
+  const c = document.querySelector('.trip[data-id="' + id + '"]');
+  if (c){ c.classList.add('open'); c.querySelector('.edit').classList.add('on'); c.scrollIntoView({block:'center'}); }
+});
+$('clearBtn').addEventListener('click', () => { trips = []; $('raw').textContent = ''; $('pdf').value = ''; $('pdfName').textContent = 'Günlük sefer planı (IVU) PDF\'ini seç'; msg(''); render(); });
+
+render();
+}
+</script>
+</body>
+</html>
