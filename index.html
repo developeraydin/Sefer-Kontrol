@@ -191,6 +191,10 @@ function parseIVU(lines){
       const r = lines[k];
       if (/Linienfahrt|fahrt$|Umlaufbezug|Endaustritt/.test(r) && k > i + 1 && !/Ext\./.test(r)) break;
       if (!from && r.includes('→')){ [from, to] = r.split('→').map(x => x.trim()); continue; }
+      if (!from && r.trim() && !T.test(r)){
+        const c = cells(r);
+        if (c.length === 2 && c.every(x => /[A-Za-zäöü]/.test(x)) && !/Umlauf|Fahrzeug|Linie|Fahrt/.test(r)){ [from, to] = c; continue; }
+      }
       const lab = cells(r);
       if (lab.length && lab.every(x => /^[A-Za-zäöüÄÖÜ. ]+$/.test(x)) && k + 1 < lines.length){
         let val = cells(lines[k+1]);
